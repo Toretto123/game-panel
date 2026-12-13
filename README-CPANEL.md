@@ -4,7 +4,7 @@ Ez a csomag akkor való, ha a domain dokumentumgyökerét nem tudod átállítan
 
 ## Kibontás és fájlok elhelyezése
 
-1. Töltsd le a [cPanel ZIP csomagot](https://github.com/Toretto123/game-panel/raw/refs/heads/main/game-panel-cpanel-upload.zip).
+1. Töltsd le a [cPanel ZIP csomagot](https://raw.githubusercontent.com/Toretto123/game-panel/main/game-panel-cpanel-upload.zip).
 2. cPanel File Managerben navigálj a saját home könyvtáradba (`/home/CPANEL_USER`), ami a `public_html` mappa szülője. Töltsd fel oda a ZIP-et és bontsd ki.
 3. Kibontás után két mappa jelenik meg:
 
