@@ -79,6 +79,8 @@ Az installer telepíti a MariaDB-t, Nginxet, vsftpd-t és az agentet. A webes pa
 
 ## 4. Panel telepítése cPanelen
 
+Ha a cPanel domain gyökerét nem lehet `public/` mappára állítani, használd a külön **`game-panel-cpanel-upload.zip`** kiadást és annak `README-CPANEL.md` útmutatóját. Ez a változat a `public_html` gyökérhez készült, a privát kódot pedig azon kívül hagyja.
+
 1. Másold fel a projektet úgy, hogy a domain dokumentumgyökere a projekt `public/` könyvtára legyen. A `src/`, `bin/`, `vps/`, `vendor/`, SQL- és konfigurációs fájlok ne legyenek közvetlenül weben kiszolgálva.
 2. Telepítsd a Composer-függőségeket projektgyökérben:
 
