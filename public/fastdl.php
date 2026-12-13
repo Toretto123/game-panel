@@ -7,6 +7,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 verify_csrf();
+if (!remote_agent_enabled()) {
+    flash('FastDL létrehozásához előbb be kell állítani a Game VPS-t.', 'warning');
+    redirect('/');
+}
 $id = filter_input(INPUT_POST, 'server_id', FILTER_VALIDATE_INT);
 if (!$id) {
     http_response_code(400);

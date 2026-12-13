@@ -7,6 +7,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 verify_csrf();
+if (!remote_agent_enabled()) {
+    flash('A művelethez előbb be kell állítani a Game VPS-t.', 'warning');
+    redirect('/');
+}
 $id = filter_input(INPUT_POST, 'server_id', FILTER_VALIDATE_INT);
 $action = (string) ($_POST['action'] ?? '');
 if (!$id || !in_array($action, ['start', 'stop', 'restart', 'reinstall'], true)) {

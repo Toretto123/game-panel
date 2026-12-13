@@ -7,6 +7,10 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 verify_csrf();
+if (!remote_agent_enabled()) {
+    flash('A szerver létrehozásához előbb be kell állítani a Game VPS-t.', 'warning');
+    redirect('/');
+}
 $pdo = GamePanel\Database::connection();
 $game = (string) ($_POST['game'] ?? 'cs16');
 if (!GamePanel\GameCatalog::contains($game)) {

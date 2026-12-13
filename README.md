@@ -89,16 +89,17 @@ Ha a cPanel domain gyökerét nem lehet `public/` mappára állítani, használd
    ```
 
    Ha a cPanelen nincs terminál, futtasd ezt saját gépen, majd töltsd fel a `vendor/` könyvtárat is.
-3. cPanelen hozz létre MariaDB-adatbázist és adatbázis-felhasználót. Importáld a `schema.sql` fájlt phpMyAdminnal.
-4. Másold a `config.example.php` fájlt `config.local.php` néven a projektgyökérbe, `public/` könyvtáron kívül. Töltsd ki a DB-adatokat, a VPS hostot, a privát kulcs útvonalát és a hostkulcs ujjlenyomatát.
-5. A VPS `.pub` kulcsával hitelesíts, de csak a privát kulcsfájl útvonalát add meg a konfigurációban. Állítsd a privát kulcs jogosultságát `0600`-ra, és tárold a webgyökéren kívül.
-6. Hozz létre adminfiókot interaktív terminálból:
+3. Hozz létre MariaDB-adatbázist és felhasználót, majd importáld a `schema.sql` fájlt.
+4. Másold a `config.example.php` fájlt `config.local.php` néven a projektgyökérbe, a `public/` könyvtáron kívül, és töltsd ki az adatbázis-adatokat. VPS nélkül az SSH-konfiguráció elhagyható.
+5. Állíts be egy hosszú, véletlen `setup_token` értéket, majd nyisd meg a `https://panel.pelda.hu/setup.php` oldalt az első admin fiók létrehozásához. Siker után töröld a `setup_token` értékét a konfigurációból.
+6. VPS használatához később helyezd el a privát kulcsot a webgyökéren kívül, `0600` jogosultsággal, és add meg a VPS hostot és ellenőrzött SSH-ujjlenyomatot.
+7. (Alternatíva) Adminfiók létrehozható interaktív terminálból is:
 
    ```sh
    php bin/create-admin.php ADMINNEV admin@pelda.hu
    ```
 
-7. Nyisd meg HTTPS-en a panelt, jelentkezz be adminnal, és hozz létre felhasználót a **Felhasználók** menüben.
+8. Nyisd meg HTTPS-en a panelt, jelentkezz be adminnal, és hozz létre felhasználót a **Felhasználók** menüben.
 
 Példa `config.local.php`-ra (valódi jelszavakkal csak a tárhelyen töltsd ki):
 
@@ -106,21 +107,16 @@ Példa `config.local.php`-ra (valódi jelszavakkal csak a tárhelyen töltsd ki)
 <?php
 return [
     'base_url' => 'https://panel.pelda.hu',
+    'setup_token' => 'HOSSZU_VELETLEN_EGYSZERI_TOKEN',
     'database' => [
-        'dsn' => 'mysql:host=localhost;dbname=CPANELPREFIX_gamepanel;charset=utf8mb4',
-        'username' => 'CPANELPREFIX_paneluser',
-        'password' => 'EROS_ADATBAZIS_JELSZO',
+        'dsn' => 'mysql:host=localhost;dbname=toretto;charset=utf8mb4',
+        'username' => 'toretto',
+        'password' => 'A_SAJAT_ADATBAZIS_JELSZAVAD',
     ],
-    'ssh' => [
-        'host' => 'GAME_VPS_IP',
-        'port' => 22,
-        'username' => 'gamepanel',
-        'private_key' => '/home/CPANEL_USER/.ssh/gamepanel_ed25519',
-        'host_key_sha256' => 'SHA256:ELLENORZOTT_UJJLENYOMAT',
-    ],
-    'registration_enabled' => false,
 ];
 ```
+
+VPS nélküli webes módhoz az `ssh` rész elhagyható. A szervervezérlő gombok addig inaktívak maradnak, amíg később be nem állítod a Game VPS-t.
 
 ## 5. Használat
 

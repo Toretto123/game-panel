@@ -22,16 +22,11 @@ Ez a csomag akkor való, ha a domain dokumentumgyökerét nem tudod átállítan
 
 ## Beállítás
 
-1. A `/home/CPANEL_USER/game-panel/config.example.php` fájlt másold `config.local.php` néven ugyanebbe a `game-panel` mappába. Add meg a cPanel MariaDB adatait, a VPS IP-címét/SSH-portját, a privát SSH-kulcs teljes elérési útját és a VPS ellenőrzött SSH-ujjlenyomatát. A privát kulcs a `public_html`-on kívül legyen.
+1. A `/home/CPANEL_USER/game-panel/config.example.php` fájlt másold `config.local.php` néven ugyanebbe a `game-panel` mappába. Add meg az adatbázis-adatokat. A minta a megadott `localhost` kiszolgálóval és `toretto` adatbázis-/felhasználónévvel indul; a jelszó helyére a saját, frissen beállított adatbázis-jelszavad kerüljön. VPS nélkül az SSH-beállításokat hagyd ki.
 2. Hozz létre adatbázist cPanelben, majd importáld a `game-panel/schema.sql` fájlt phpMyAdminnal.
-3. Hozz létre adminfiókot cPanel Terminalból:
+3. A `config.local.php` fájlban állíts be egy hosszú, véletlen `setup_token` értéket. Importálás után nyisd meg a `https://sajat-domain/setup.php` oldalt, add meg a tokent, és hozz létre adminfiókot. Siker után távolítsd el a `setup_token` értéket a konfigurációból.
 
-   ```sh
-   cd ~/game-panel
-   php bin/create-admin.php ADMINNEV admin@pelda.hu
-   ```
-
-4. Nyisd meg HTTPS-en a weboldalt és jelentkezz be. A MySQL és FTPS fiókgenerálás, illetve a CS 1.6 vezérlés csak akkor működik, ha a Debian 12 Game VPS telepítése és az SSH-kapcsolat beállítása is kész.
+4. Nyisd meg HTTPS-en a weboldalt és jelentkezz be. VPS nélkül a kezelőfelület és az adatbázisos belépés elérhető; a szerverkezelés inaktív marad, amíg később be nem állítod a Debian 12 Game VPS-t.
 
 ## Ha nincs Terminal vagy nem működik
 

@@ -120,7 +120,25 @@ function log_action(?int $serverId, int $userId, string $action, bool $success, 
 
 function remote_agent(): RemoteAgent
 {
+    if (!remote_agent_enabled()) {
+        throw new RuntimeException('A Game VPS még nincs beállítva.');
+    }
     return new RemoteAgent();
+}
+
+function remote_agent_enabled(): bool
+{
+    $ssh = app_config()['ssh'] ?? null;
+    if (!is_array($ssh)) {
+        return false;
+    }
+    foreach (['host', 'username', 'private_key', 'host_key_sha256'] as $key) {
+        $value = trim((string) ($ssh[$key] ?? ''));
+        if ($value === '' || str_contains($value, 'REPLACE_') || str_contains($value, 'GAME_VPS_')) {
+            return false;
+        }
+    }
+    return is_file($ssh['private_key']) && is_readable($ssh['private_key']);
 }
 
 function report_error(Throwable $error): void
