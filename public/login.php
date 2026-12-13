@@ -20,9 +20,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($account && password_verify($password, $account['password_hash'])) {
         session_regenerate_id(true);
         $_SESSION['user_id'] = (int) $account['id'];
-        GamePanel\Database::connection()->prepare(
-            'UPDATE users SET last_login_at = CURRENT_TIMESTAMP WHERE id = ?'
-        )->execute([(int) $account['id']]);
         log_activity((int) $account['id'], 'login', 'Sikeres bejelentkezés');
         redirect('/dashboard.php');
     }

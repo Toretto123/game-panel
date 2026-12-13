@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     }
 }
-$users = $pdo->query('SELECT id,username,email,role,created_at,last_login_at FROM users ORDER BY id DESC')->fetchAll();
+$users = $pdo->query('SELECT id,username,email,role,created_at FROM users ORDER BY id DESC')->fetchAll();
 $messages = flashes();
 ?>
 <!doctype html>
@@ -56,8 +56,8 @@ $messages = flashes();
           <button class="button primary wide" type="submit">Fiók létrehozása</button>
         </form>
       </article>
-      <div class="table-wrap"><table><thead><tr><th>FELHASZNÁLÓ</th><th>E-MAIL</th><th>SZEREP</th><th>UTOLSÓ BELÉPÉS</th></tr></thead><tbody>
-        <?php foreach ($users as $account): ?><tr><td><?= e($account['username']) ?></td><td><?= e($account['email']) ?></td><td><?= e($account['role']) ?></td><td><?= e($account['last_login_at'] ?? '—') ?></td></tr><?php endforeach; ?>
+      <div class="table-wrap"><table><thead><tr><th>FELHASZNÁLÓ</th><th>E-MAIL</th><th>SZEREP</th><th>LÉTREHOZVA</th></tr></thead><tbody>
+        <?php foreach ($users as $account): ?><tr><td><?= e($account['username']) ?></td><td><?= e($account['email']) ?></td><td><?= e($account['role']) ?></td><td><?= e($account['created_at']) ?></td></tr><?php endforeach; ?>
       </tbody></table></div>
     </section>
   </main>
