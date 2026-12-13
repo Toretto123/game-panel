@@ -1,0 +1,87 @@
+<?php
+declare(strict_types=1);
+require dirname(__DIR__) . '/src/bootstrap.php';
+
+$user = require_admin();
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verify_csrf();
+    redirect('/monitor.php');
+}
+$checks = [];
+$checks[] = [
+    'component' => 'PHP',
+    'ok' => PHP_VERSION_ID >= 80100,
+    'details' => 'PHP ' . PHP_VERSION,
+];
+$checks[] = [
+    'component' => 'PDO MySQL',
+    'ok' => extension_loaded('pdo_mysql'),
+    'details' => extension_loaded('pdo_mysql') ? 'A PDO MySQL bővítmény elérhető.' : 'Hiányzik a pdo_mysql PHP-bővítmény.',
+];
+
+$pdo = null;
+try {
+    $pdo = GamePanel\Database::connection();
+    $pdo->query('SELECT 1');
+    $checks[] = ['component' => 'Adatbázis', 'ok' => true, 'details' => 'A MySQL/MariaDB kapcsolat működik.'];
+} catch (Throwable $error) {
+    error_log('GamePanel monitor database check failed: ' . get_class($error) . ' ' . $error->getCode());
+    $checks[] = ['component' => 'Adatbázis', 'ok' => false, 'details' => 'Nem sikerült kapcsolódni az adatbázishoz.'];
+}
+
+if ($pdo !== null) {
+    try {
+        $pdo->query('SELECT id FROM users LIMIT 1');
+        $pdo->query('SELECT id FROM activity_logs LIMIT 1');
+        $pdo->query('SELECT id FROM monitor_checks LIMIT 1');
+        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => true, 'details' => 'A szükséges táblák elérhetők.'];
+    } catch (Throwable $error) {
+        error_log('GamePanel monitor schema check failed: ' . get_class($error) . ' ' . $error->getCode());
+        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => false, 'details' => 'Ellenőrizd a schema.sql importját.'];
+    }
+
+    try {
+        $insert = $pdo->prepare('INSERT INTO monitor_checks (component,status,details) VALUES (?,?,?)');
+        foreach ($checks as $check) {
+            $insert->execute([$check['component'], $check['ok'] ? 'ok' : 'error', $check['details']]);
+        }
+        $pdo->exec('DELETE FROM monitor_checks WHERE checked_at < NOW() - INTERVAL 30 DAY');
+        log_activity((int) $user['id'], 'monitor_check', 'Állapotellenőrzés lefuttatva');
+        $history = $pdo->query(
+            'SELECT component,status,details,checked_at FROM monitor_checks ORDER BY id DESC LIMIT 20'
+        )->fetchAll();
+    } catch (Throwable $error) {
+        error_log('GamePanel monitor history unavailable: ' . get_class($error) . ' ' . $error->getCode());
+        $checks[] = ['component' => 'Naplózás', 'ok' => false, 'details' => 'A naplózó táblák hiányoznak vagy nem írhatók. Importáld újra a schema.sql fájlt.'];
+        $history = [];
+    }
+} else {
+    $history = [];
+}
+
+$messages = flashes();
+$allOk = !in_array(false, array_column($checks, 'ok'), true);
+?>
+<!doctype html>
+<html lang="hu">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Figyelő · GamePanel</title><link rel="stylesheet" href="/assets/app.css"></head>
+<body>
+<div class="layout">
+  <?php require __DIR__ . '/partials/nav.php'; ?>
+  <main class="main">
+    <header class="topbar"><div><span class="eyebrow">ÁLLAPOTELLENŐRZÉS</span><h1>Figyelő</h1></div><div class="profile"><?= e($user['username']) ?></div></header>
+    <?php foreach ($messages as [$message, $type]): ?><div class="notice <?= e($type) ?>"><?= e($message) ?></div><?php endforeach; ?>
+    <div class="notice <?= $allOk ? '' : 'danger' ?>"><?= $allOk ? 'A webes ellenőrzések rendben lefutottak.' : 'Legalább egy webes ellenőrzés hibát talált.' ?> A Game VPS nincs csatlakoztatva és nem kerül ellenőrzésre.</div>
+    <section class="monitor-grid">
+      <?php foreach ($checks as $check): ?><article class="monitor-card"><div class="monitor-top"><span class="eyebrow"><?= e($check['component']) ?></span><span class="status <?= $check['ok'] ? 'running' : 'error' ?>"><?= $check['ok'] ? 'Rendben' : 'Hiba' ?></span></div><p><?= e($check['details']) ?></p></article><?php endforeach; ?>
+    </section>
+    <section class="section-heading"><div><span class="eyebrow">ELŐZMÉNYEK</span><h2>Legutóbbi ellenőrzések</h2></div><form method="post" action="/monitor.php"><input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>"><button class="button soft" type="submit">Frissítés</button></form></section>
+    <div class="table-wrap"><table><thead><tr><th>KOMPONENS</th><th>ÁLLAPOT</th><th>RÉSZLET</th><th>IDŐPONT</th></tr></thead><tbody>
+      <?php if (!$history): ?><tr><td colspan="4" class="muted">Még nincs mentett állapotellenőrzés.</td></tr><?php endif; ?>
+      <?php foreach ($history as $item): ?><tr><td><?= e($item['component']) ?></td><td><span class="status <?= $item['status'] === 'ok' ? 'running' : 'error' ?>"><?= e($item['status']) ?></span></td><td><?= e($item['details']) ?></td><td><?= e($item['checked_at']) ?></td></tr><?php endforeach; ?>
+    </tbody></table></div>
+    <footer>A Figyelő a PHP és adatbázis állapotát ellenőrzi, nem a VPS-t.</footer>
+  </main>
+</div>
+</body>
+</html>

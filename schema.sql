@@ -4,40 +4,25 @@ CREATE TABLE users (
     email VARCHAR(190) NOT NULL UNIQUE,
     password_hash VARCHAR(255) NOT NULL,
     role ENUM('admin', 'user') NOT NULL DEFAULT 'user',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_login_at TIMESTAMP NULL DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE servers (
+CREATE TABLE activity_logs (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    user_id BIGINT UNSIGNED NOT NULL,
-    name VARCHAR(64) NOT NULL,
-    game VARCHAR(32) NOT NULL DEFAULT 'cs16',
-    port SMALLINT UNSIGNED NOT NULL,
-    status ENUM('provisioning', 'stopped', 'running', 'error') NOT NULL DEFAULT 'provisioning',
+    user_id BIGINT UNSIGNED NULL,
+    event_type VARCHAR(40) NOT NULL,
+    details VARCHAR(255) NOT NULL DEFAULT '',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_server_port (port),
-    CONSTRAINT fk_servers_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    KEY idx_activity_created (created_at),
+    CONSTRAINT fk_activity_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE server_accounts (
+CREATE TABLE monitor_checks (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    server_id BIGINT UNSIGNED NOT NULL,
-    account_type ENUM('mysql', 'ftp') NOT NULL,
-    username VARCHAR(64) NOT NULL,
-    database_name VARCHAR(64) NULL,
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_accounts_server FOREIGN KEY (server_id) REFERENCES servers(id) ON DELETE CASCADE,
-    KEY idx_accounts_server (server_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE server_actions (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    server_id BIGINT UNSIGNED NULL,
-    user_id BIGINT UNSIGNED NOT NULL,
-    action VARCHAR(32) NOT NULL,
-    result ENUM('success', 'failure') NOT NULL,
-    details VARCHAR(500) NOT NULL DEFAULT '',
-    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    KEY idx_actions_server (server_id, created_at),
-    CONSTRAINT fk_actions_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    component VARCHAR(40) NOT NULL,
+    status ENUM('ok', 'error') NOT NULL,
+    details VARCHAR(255) NOT NULL DEFAULT '',
+    checked_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    KEY idx_monitor_component_checked (component, checked_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

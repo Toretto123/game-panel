@@ -2,23 +2,24 @@
 declare(strict_types=1);
 
 use GamePanel\Database;
-use GamePanel\RemoteAgent;
-require_once dirname(__DIR__) . '/vendor/autoload.php';
 
-header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: DENY');
-header('Referrer-Policy: strict-origin-when-cross-origin');
+require_once __DIR__ . '/Database.php';
 
 function app_config(): array
 {
-    static $config;
+    static $config = null;
     if ($config === null) {
-        $file = getenv('GAMEPANEL_CONFIG') ?: dirname(__DIR__) . '/config.local.php';
+        $file = dirname(__DIR__) . '/config.local.php';
         if (!is_file($file)) {
-            throw new RuntimeException('Missing private config.local.php. Copy config.example.php and configure it.');
+            http_response_code(503);
+            exit('A weboldal beállítása hiányos. A config.local.php fájl még nincs létrehozva.');
         }
         $config = require $file;
+        if (!is_array($config)) {
+            throw new RuntimeException('Hibás konfigurációs fájl.');
+        }
     }
+
     return $config;
 }
 
@@ -40,37 +41,28 @@ function csrf_token(): string
 
 function verify_csrf(): void
 {
-    $provided = (string) ($_POST['csrf'] ?? '');
-    if (!hash_equals(csrf_token(), $provided)) {
+    if (!hash_equals(csrf_token(), (string) ($_POST['csrf'] ?? ''))) {
         http_response_code(400);
         exit('Érvénytelen kérés. Frissítsd az oldalt.');
     }
 }
 
-function flash(string $message, string $type = 'success'): void
-{
-    $_SESSION['flash'][] = [$message, $type];
-}
-
-function take_flashes(): array
-{
-    $messages = $_SESSION['flash'] ?? [];
-    unset($_SESSION['flash']);
-    return $messages;
-}
-
 function current_user(): ?array
 {
-    static $user = false;
-    if ($user !== false) {
-        return $user;
-    }
     if (!isset($_SESSION['user_id'])) {
-        return $user = null;
+        return null;
     }
-    $stmt = Database::connection()->prepare('SELECT id, username, email, role FROM users WHERE id = ?');
-    $stmt->execute([(int) $_SESSION['user_id']]);
-    return $user = ($stmt->fetch() ?: null);
+    $query = Database::connection()->prepare(
+        'SELECT id, username, email, role FROM users WHERE id = ?'
+    );
+    $query->execute([(int) $_SESSION['user_id']]);
+    $user = $query->fetch();
+    if (!$user) {
+        unset($_SESSION['user_id']);
+        return null;
+    }
+
+    return $user;
 }
 
 function require_login(): array
@@ -79,6 +71,7 @@ function require_login(): array
     if ($user === null) {
         redirect('/login.php');
     }
+
     return $user;
 }
 
@@ -87,69 +80,38 @@ function require_admin(): array
     $user = require_login();
     if ($user['role'] !== 'admin') {
         http_response_code(403);
-        exit('Nincs jogosultságod ehhez a művelethez.');
+        exit('Nincs jogosultságod ehhez az oldalhoz.');
     }
+
     return $user;
 }
 
-function owned_server(int $id, array $user): array
+function log_activity(?int $userId, string $event, string $details = ''): void
 {
-    $sql = 'SELECT * FROM servers WHERE id = ?';
-    $params = [$id];
-    if ($user['role'] !== 'admin') {
-        $sql .= ' AND user_id = ?';
-        $params[] = (int) $user['id'];
-    }
-    $stmt = Database::connection()->prepare($sql);
-    $stmt->execute($params);
-    $server = $stmt->fetch();
-    if (!$server) {
-        http_response_code(404);
-        exit('A szerver nem található.');
-    }
-    return $server;
-}
-
-function log_action(?int $serverId, int $userId, string $action, bool $success, string $details = ''): void
-{
-    $stmt = Database::connection()->prepare(
-        'INSERT INTO server_actions (server_id, user_id, action, result, details) VALUES (?, ?, ?, ?, ?)'
+    $query = Database::connection()->prepare(
+        'INSERT INTO activity_logs (user_id, event_type, details) VALUES (?, ?, ?)'
     );
-    $stmt->execute([$serverId, $userId, $action, $success ? 'success' : 'failure', substr($details, 0, 500)]);
+    $query->execute([$userId, $event, substr($details, 0, 255)]);
 }
 
-function remote_agent(): RemoteAgent
+function flashes(): array
 {
-    if (!remote_agent_enabled()) {
-        throw new RuntimeException('A Game VPS még nincs beállítva.');
-    }
-    return new RemoteAgent();
+    $messages = $_SESSION['flashes'] ?? [];
+    unset($_SESSION['flashes']);
+    return $messages;
 }
 
-function remote_agent_enabled(): bool
+function flash(string $message, string $type = 'success'): void
 {
-    $ssh = app_config()['ssh'] ?? null;
-    if (!is_array($ssh)) {
-        return false;
-    }
-    foreach (['host', 'username', 'private_key', 'host_key_sha256'] as $key) {
-        $value = trim((string) ($ssh[$key] ?? ''));
-        if ($value === '' || str_contains($value, 'REPLACE_') || str_contains($value, 'GAME_VPS_')) {
-            return false;
-        }
-    }
-    return is_file($ssh['private_key']) && is_readable($ssh['private_key']);
+    $_SESSION['flashes'][] = [$message, $type];
 }
 
-function report_error(Throwable $error): void
-{
-    error_log((string) $error);
-    flash('A művelet nem sikerült. Ellenőrizd a kapcsolatot és a VPS-naplót.', 'danger');
-}
-
-session_name('gamepanel_session');
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: DENY');
+header('Referrer-Policy: strict-origin-when-cross-origin');
 ini_set('session.use_strict_mode', '1');
 ini_set('session.use_only_cookies', '1');
+session_name('gamepanel_session');
 session_set_cookie_params([
     'httponly' => true,
     'secure' => str_starts_with((string) (app_config()['base_url'] ?? ''), 'https://'),
