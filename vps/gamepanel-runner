@@ -1,0 +1,16 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ] || ! printf '%s' "$1" | grep -Eq '^[1-9][0-9]{0,8}$'; then
+    echo "Invalid server instance." >&2
+    exit 2
+fi
+
+case "${RUNNER:-}" in hlds_run) ;; *) echo "Invalid runner." >&2; exit 2 ;; esac
+case "${GAME_DIR:-}" in cstrike) ;; *) echo "Invalid game directory." >&2; exit 2 ;; esac
+case "${PORT:-}" in ''|*[!0-9]*) echo "Invalid server port." >&2; exit 2 ;; esac
+case "${DEFAULT_MAP:-}" in ''|*[!A-Za-z0-9_-]*) echo "Invalid map name." >&2; exit 2 ;; esac
+case "${MAX_PLAYERS:-}" in ''|*[!0-9]*) echo "Invalid player limit." >&2; exit 2 ;; esac
+
+cd "/home/servers/server-$1"
+exec "./${RUNNER}" -game "${GAME_DIR}" -port "${PORT}" +map "${DEFAULT_MAP}" +maxplayers "${MAX_PLAYERS}" -console
