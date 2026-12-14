@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+
+if (!defined('GAMEPANEL_BOOTSTRAPPED')) {
+    http_response_code(404);
+    exit;
+}
+
+return [
+    'db' => [
+        'host' => 'localhost',
+        'port' => 3306,
+        'database' => '',
+        'username' => '',
+        'password' => '',
+    ],
+    // Optional. If omitted, the encryption key is derived from the MySQL username and password.
+    // Keep this value unchanged if you set it; otherwise saved VPS SSH keys cannot be decrypted.
+    'encryption_key' => '',
+];

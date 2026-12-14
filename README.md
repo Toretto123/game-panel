@@ -1,6 +1,6 @@
 # GamePanel — PHP webadmin és Debian 12 Game VPS
 
-A webadmin PHP-alapú. A rögzített SSH hostkulcsos kapcsolatot a PHP-seclib biztosítja, ezért a tárhelyen nem kell PHP `ssh2` bővítmény. A Debian VPS-en egy szűk műveletlistát kezelő PHP CLI agent fut; nincs Python webszolgáltatás.
+A webadmin PHP-alapú. A rögzített SSH hostkulcsos kapcsolatot a PHP-seclib biztosítja, ezért a tárhelyen nem kell PHP `ssh2` bővítmény. A Debian VPS-en egy szűk műveletlistát kezelő PHP CLI agent fut; nincs Python webszolgáltatás. A teljes webes alkalmazás a `public/` könyvtárban van, a táblák automatikusan létrejönnek MySQL-kapcsolódáskor.
 
 ## Funkciók
 
@@ -8,7 +8,7 @@ A webadmin PHP-alapú. A rögzített SSH hostkulcsos kapcsolatot a PHP-seclib bi
 - CS 1.6 szerver létrehozása, indítása, leállítása, újraindítása és újratelepítése `systemd` segítségével.
 - Szerverenkénti MariaDB-adatbázis és FTPS-fiók létrehozása.
 - FastDL könyvtár és HTTPS-hivatkozás létrehozása; a panel beállítja a `sv_downloadurl` értéket is.
-- A VPS SSH-beállításai a webes MySQL-adatbázisba kerülnek. A privát kulcs és a passphrase AES-256-GCM-mel titkosított; a titkosítási kulcs a webgyökéren kívüli `db.php` fájlban van.
+- A VPS SSH-beállításai a webes MySQL-adatbázisba kerülnek. A privát kulcs és a passphrase AES-256-GCM-mel titkosított.
 - PHP-, adatbázis- és VPS-kapcsolatot ellenőrző Figyelő oldal.
 
 ## Szükséges környezet
@@ -19,46 +19,16 @@ A webadmin PHP-alapú. A rögzített SSH hostkulcsos kapcsolatot a PHP-seclib bi
 
 A Composer a PHP-seclib csomag összeállítására szolgál; a letölthető projekt tartalmazza a `vendor/` könyvtárat, ezért a tárhelyen nem kell Composert futtatni.
 
-## ISPConfig fájlelrendezés
+## Webtárhely telepítése
 
-Töltsd le a projekt ZIP-jét GitHubról (**Code → Download ZIP**), majd a kibontott fájlokat így helyezd el:
+1. Hozz létre egy MySQL/MariaDB-adatbázist és egy hozzáférő felhasználót a tárhely kezelőfelületén. A felhasználónak legalább `CREATE`, `SELECT`, `INSERT`, `UPDATE` és `DELETE` jogosultság kell az adatbázisra.
+2. A projekt `public/` könyvtárának **teljes tartalmát** töltsd fel a tárhely `web/` dokumentumgyökerébe. A `src/`, `vendor/` és `assets/` könyvtárat is töltsd fel.
+3. Másold a `db.php.example` fájlt `db.php` néven, és kizárólag a MySQL hostot, portot, adatbázisnevet, felhasználónevet és jelszót írd be. A weboldal címét nem kell megadni. A `db.php` közvetlen webes elérését a mellékelt `.htaccess` tiltja.
+4. Nyisd meg a weboldalt. Az alkalmazás automatikusan létrehozza a szükséges táblákat; SQL-fájlt nem kell importálni. Első alkalommal a belépési oldalon hozd létre az admin fiókot legalább 14 karakteres jelszóval. Később ugyanott lehet bejelentkezni.
 
-```text
-webX/                          # ISPConfig webhely könyvtára
-├── private/                   # ISPConfig által engedélyezett privát könyvtár
-│   ├── db.php                 # saját fájl, adatbázis-beállításokkal
-│   ├── src/
-│   │   ├── bootstrap.php
-│   │   ├── Database.php
-│   │   └── RemoteAgent.php
-│   └── vendor/                # a letöltött csomag része
-└── web/                        # webes dokumentumgyökér
-    ├── index.php
-    ├── login.php
-    ├── dashboard.php
-    └── ...
-```
+A VPS SSH-kulcs titkosítási kulcsa alapértelmezésben a MySQL-felhasználónévből és jelszóból származik. Ha később módosítod ezeket, a korábban mentett SSH privát kulcsot újra meg kell adnod a VPS kapcsolat oldalon. Ha ezt el akarod kerülni, a `db.php` opcionális `encryption_key` mezőjébe állíts be egy saját, 32 byte-os base64 kulcsot még a VPS-kulcsok mentése előtt.
 
-A projekt `public/` könyvtárának **tartalmát** másold az ISPConfig `web/` könyvtárába. A projekt `src/` és `vendor/` könyvtárát, valamint a saját `db.php` fájlt a webhely `private/` könyvtárába másold. Az ISPConfig ezt a könyvtárat az `open_basedir` beállításban engedélyezi, miközben a fájlok a webes dokumentumgyökéren kívül maradnak. Ne tedd a `private/` könyvtárat a `web/` alá.
-
-## 1. A `db.php` beállítása
-
-Másold a `db.php.example` fájlt a `private/` könyvtárba `db.php` néven — **ne** a publikus `web/` könyvtárba. Add meg a tárhelyen létrehozott MySQL-kiszolgáló címét/IP-jét, adatbázisnevét, felhasználónevét és jelszavát. Hozz létre egy titkosítási kulcsot és egy egyszer használatos telepítési tokent a saját gépeden vagy tárhelyterminálon:
-
-```sh
-php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
-php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'
-```
-
-Az első parancs kimenete kerüljön az `app_key`, a második a `setup_token` értékéhez. Az `app_key`-t őrizd meg és ne változtasd meg, mert nélküle a már eltárolt VPS privát kulcs nem fejthető vissza. A beszélgetésben korábban megadott adatbázis-jelszót használat előtt cseréld le.
-
-## 2. A webes adatbázis létrehozása
-
-Hozz létre adatbázist és felhasználót a tárhely kezelőfelületén, majd importáld a `schema.sql` fájlt például phpMyAdminnal. Ebben az adatbázisban tárolódnak a panel felhasználói, szerveradatai, naplói és titkosított VPS-beállításai. A játékszerverek saját adatbázisait külön a Game VPS hozza létre.
-
-## 3. Az első admin létrehozása
-
-Nyisd meg a `https://SAJAT-DOMAIN/setup.php` oldalt, add meg a setup tokent, majd hozz létre egy admint egyedi felhasználónévvel, e-mail-címmel és legalább 14 karakteres jelszóval. Sikeres létrehozás után töröld a `setup_token` sort a `db.php` fájlból. Ezután lépj be a `/login.php` oldalon.
+Az adatbázis csak a webes panel adatait tárolja. A játékszerverek saját adatbázisait külön a Game VPS hozza létre.
 
 ## 4. SSH-kulcs-hozzáférés beállítása
 
@@ -120,7 +90,7 @@ Ezután a panel **VPS kapcsolat** oldalán használd a **Mentés és SSH teszt**
 
 ## Biztonság
 
-- A `db.php` soha ne kerüljön a publikus `web/` könyvtárba vagy a GitHubra; csak a `private/` könyvtárban tárold.
-- Cseréld le a beszélgetésben korábban megosztott adatbázis-jelszót; az új jelszó csak a `private/db.php` fájlba kerüljön.
+- A MySQL-jelszót tartalmazó `db.php` fájlt ne töltsd fel GitHubra; a `.gitignore` kizárja.
+- Használj erős MySQL-jelszót, és csak a `public/db.php` fájlba írd be.
 - A panelt és a FastDL-t HTTPS-en használd, az SSH hostkulcs-ellenőrzését ne kapcsold ki.
 - Ne használj `777` jogosultságokat, root SSH-belépést vagy nem megbízható játékszerver-sablont.

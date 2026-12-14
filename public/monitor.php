@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/private/src/bootstrap.php';
+require __DIR__ . '/src/bootstrap.php';
 
 $user = require_admin();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -37,7 +37,7 @@ if ($pdo !== null) {
         $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => true, 'details' => 'Minden szükséges tábla elérhető.'];
     } catch (Throwable $error) {
         error_log('GamePanel monitor schema check failed: ' . get_class($error) . ' ' . $error->getCode());
-        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => false, 'details' => 'Ellenőrizd a schema.sql importját.'];
+        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => false, 'details' => 'Ellenőrizd a MySQL-fiók táblalétrehozási jogosultságát.'];
     }
 
     if (remote_agent_enabled()) {
@@ -76,7 +76,7 @@ if ($pdo !== null) {
         )->fetchAll();
     } catch (Throwable $error) {
         error_log('GamePanel monitor history unavailable: ' . get_class($error) . ' ' . $error->getCode());
-        $checks[] = ['component' => 'Naplózás', 'ok' => false, 'details' => 'A naplózó táblák hiányoznak vagy nem írhatók. Importáld újra a schema.sql fájlt.'];
+        $checks[] = ['component' => 'Naplózás', 'ok' => false, 'details' => 'A naplózó táblák nem írhatók a MySQL-fiókkal.'];
         $history = [];
     }
 } else {

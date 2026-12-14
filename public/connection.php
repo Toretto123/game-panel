@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/private/src/bootstrap.php';
+require __DIR__ . '/src/bootstrap.php';
 
 $admin = require_admin();
 $errorMessage = '';
@@ -109,7 +109,7 @@ $messages = flashes();
     <?php foreach ($messages as [$message,$type]): ?><div class="notice <?= e($type) ?>"><?= e($message) ?></div><?php endforeach; ?>
     <?php if ($errorMessage !== ''): ?><div class="notice danger"><?= e($errorMessage) ?></div><?php endif; ?>
     <?php if ($testResult): ?><div class="notice">SSH kapcsolat OK — <?= e($testResult['hostname'] ?? 'Game VPS') ?> · CS 1.6 sablon <?= !empty($testResult['template_ready']) ? 'elérhető' : 'hiányzik' ?>.</div><?php endif; ?>
-    <div class="notice info">A VPS-kapcsolat adatai a panel adatbázisában tárolódnak. A privát SSH-kulcs AES-256-GCM-mel titkosított; a titkosítási kulcs a webgyökéren kívüli <code>db.php</code>-ban van. Használj külön <code>gamepanel</code> fiókot, ne rootot.</div>
+    <div class="notice info">A VPS-kapcsolat adatai a panel adatbázisában tárolódnak. A privát SSH-kulcs AES-256-GCM-mel titkosított; a titkosítási kulcs a MySQL-adatokból származik. Használj külön <code>gamepanel</code> fiókot, ne rootot.</div>
     <form method="post" class="settings-form">
       <input type="hidden" name="csrf" value="<?= e(csrf_token()) ?>">
       <section class="settings-card"><span class="eyebrow">VPS KAPCSOLAT</span>

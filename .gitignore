@@ -1,4 +1,5 @@
 /config.local.php
 /db.php
 /private/db.php
+/public/db.php
 /.env
