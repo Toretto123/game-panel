@@ -15,7 +15,7 @@ A webadmin PHP-alapú, a VPS-hez rögzített SSH hostkulcson keresztül kapcsol�
 3. Másold a `db.php.example` fájlt `db.php` néven ugyanebbe a könyvtárba, és töltsd ki az adatbázis host, port, név, felhasználónév és jelszó értékeit. Domain URL-t, külön titkosítási kulcsot vagy setup tokent nem kell megadni.
 4. Nyisd meg a domaint HTTPS-en. Az alkalmazás automatikusan létrehozza az adatbázis tábláit, majd a főoldalon megjelenik az első admin regisztrációja. Hozz létre egyedi felhasználónevet, e-mail-címet és legalább 14 karakteres jelszót.
 
-**Fontos:** az első admin-regisztráció az első fiók létrejöttéig nyilvánosan elérhető. Közvetlenül feltöltés után nyisd meg a domaint, és hozd létre az adminfiókot. Ezután a főoldal automatikusan a belépéshez irányít; külön `setup.php` nincs.
+**Fontos:** feltöltés után először hozd létre az adminfiókot a főoldalon. Utána a látogatók a belépés oldalon található regisztrációs hivatkozással saját, korlátozott felhasználói fiókot hozhatnak létre; az adminfiók nem regisztrálható újra. Külön `setup.php` nincs.
 
 A tárhelyre a `web/` teljes könyvtárát töltsd fel, ne csak a PHP oldalakat: a `src/`, `vendor/`, `assets/`, `schema.sql` és `.htaccess` is szükséges. A `db.php` érzékeny adatokat tartalmaz, ezért ne töltsd fel GitHubra; Apache tárhelyen a mellékelt `.htaccess` tiltja a közvetlen elérését.
 
@@ -35,7 +35,8 @@ Ez telepíti a korlátozott SSH-agentet és a játékszerverekhez szükséges sz
 
 ## Használat és biztonság
 
-- Az **Új szerver** a CS 1.6 sablonból másolatot készít; a szerverműveletek jogosultságellenőrzéssel futnak.
+- A regisztrált felhasználó a **CS 1.6 szerver rendelése** gombbal azonnal szervert hozhat létre a VPS-en, a CS 1.6 sablonból; ehhez az adminnak előbb be kell állítania a VPS-kapcsolatot.
+- A szerverműveletek jogosultságellenőrzéssel futnak.
 - A MySQL- és FTPS-hozzáférési adatokat a panel csak létrehozásukkor mutatja meg.
 - A **FastDL link** létrehozza a letöltési könyvtárat és beállítja a szerver FastDL URL-jét.
 - A `db.php` maradjon a tárhelyen, ne kerüljön a GitHubra; az adatbázis-jelszót kezeld titkos adatként.

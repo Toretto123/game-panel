@@ -56,6 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </label>
       <button class="button primary wide" type="submit">Belépés</button>
     </form>
+    <p>Nincs még fiókod? <a href="/register.php">Regisztrálj</a>.</p>
   </main>
 </body>
 </html>
