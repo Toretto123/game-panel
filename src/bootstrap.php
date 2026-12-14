@@ -3,23 +3,24 @@ declare(strict_types=1);
 
 use GamePanel\Database;
 
+require_once dirname(__DIR__) . '/vendor/autoload.php';
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/RemoteAgent.php';
 
 function app_config(): array
 {
     static $config = null;
     if ($config === null) {
-        $file = dirname(__DIR__) . '/config.local.php';
+        $file = dirname(__DIR__) . '/db.php';
         if (!is_file($file)) {
             http_response_code(503);
-            exit('A weboldal beállítása hiányos. A config.local.php fájl még nincs létrehozva.');
+            exit('Hiányzik a webgyökéren kívüli db.php beállítófájl.');
         }
         $config = require $file;
         if (!is_array($config)) {
-            throw new RuntimeException('Hibás konfigurációs fájl.');
+            throw new RuntimeException('Hibás db.php konfiguráció.');
         }
     }
-
     return $config;
 }
 
@@ -61,7 +62,6 @@ function current_user(): ?array
         unset($_SESSION['user_id']);
         return null;
     }
-
     return $user;
 }
 
@@ -71,7 +71,6 @@ function require_login(): array
     if ($user === null) {
         redirect('/login.php');
     }
-
     return $user;
 }
 
@@ -82,16 +81,23 @@ function require_admin(): array
         http_response_code(403);
         exit('Nincs jogosultságod ehhez az oldalhoz.');
     }
-
     return $user;
 }
 
 function log_activity(?int $userId, string $event, string $details = ''): void
 {
     $query = Database::connection()->prepare(
-        'INSERT INTO activity_logs (user_id, event_type, details) VALUES (?, ?, ?)'
+        'INSERT INTO activity_logs (user_id,event_type,details) VALUES (?,?,?)'
     );
     $query->execute([$userId, $event, substr($details, 0, 255)]);
+}
+
+function log_server_action(int $serverId, int $userId, string $action, bool $success, string $details): void
+{
+    $query = Database::connection()->prepare(
+        'INSERT INTO server_actions (server_id,user_id,action,result,details) VALUES (?,?,?,?,?)'
+    );
+    $query->execute([$serverId, $userId, $action, $success ? 'success' : 'failure', substr($details, 0, 500)]);
 }
 
 function flashes(): array
@@ -104,6 +110,91 @@ function flashes(): array
 function flash(string $message, string $type = 'success'): void
 {
     $_SESSION['flashes'][] = [$message, $type];
+}
+
+function server_for_user(int $id, array $user): array
+{
+    $sql = 'SELECT s.*, u.username owner_name FROM servers s JOIN users u ON u.id=s.user_id WHERE s.id=?';
+    $params = [$id];
+    if ($user['role'] !== 'admin') {
+        $sql .= ' AND s.user_id=?';
+        $params[] = (int) $user['id'];
+    }
+    $query = Database::connection()->prepare($sql);
+    $query->execute($params);
+    $server = $query->fetch();
+    if (!$server) {
+        http_response_code(404);
+        exit('A szerver nem található.');
+    }
+    return $server;
+}
+
+function remote_agent_enabled(): bool
+{
+    $query = Database::connection()->prepare(
+        "SELECT COUNT(*) FROM panel_settings WHERE setting_key IN ('ssh_host','ssh_port','ssh_user','ssh_private_key','ssh_host_fingerprint','fastdl_url')"
+    );
+    $query->execute();
+    return (int) $query->fetchColumn() === 6;
+}
+
+function setting(string $key): ?string
+{
+    $query = Database::connection()->prepare('SELECT setting_value FROM panel_settings WHERE setting_key=?');
+    $query->execute([$key]);
+    $value = $query->fetchColumn();
+    return is_string($value) ? $value : null;
+}
+
+function save_setting(string $key, string $value): void
+{
+    $query = Database::connection()->prepare(
+        'INSERT INTO panel_settings (setting_key,setting_value) VALUES (?,?) ON DUPLICATE KEY UPDATE setting_value=VALUES(setting_value)'
+    );
+    $query->execute([$key, $value]);
+}
+
+function run_remote(array $payload): array
+{
+    return (new GamePanel\RemoteAgent())->request($payload);
+}
+
+function setup_token_configured(): bool
+{
+    $token = (string) (app_config()['setup_token'] ?? '');
+    return strlen($token) >= 32 && !str_contains($token, 'REPLACE_');
+}
+
+function encrypt_setting(string $value): string
+{
+    $encoded = (string) (app_config()['app_key'] ?? '');
+    $key = base64_decode($encoded, true);
+    if ($key === false || strlen($key) !== 32) {
+        throw new RuntimeException('A db.php app_key értékének 32 véletlen byte base64 kódolásának kell lennie.');
+    }
+    $nonce = random_bytes(12);
+    $tag = '';
+    $ciphertext = openssl_encrypt($value, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag);
+    if ($ciphertext === false) {
+        throw new RuntimeException('A VPS-kulcs titkosítása nem sikerült.');
+    }
+    return base64_encode($nonce . $tag . $ciphertext);
+}
+
+function decrypt_setting(string $value): string
+{
+    $encoded = (string) (app_config()['app_key'] ?? '');
+    $key = base64_decode($encoded, true);
+    $packed = base64_decode($value, true);
+    if ($key === false || strlen($key) !== 32 || $packed === false || strlen($packed) < 29) {
+        throw new RuntimeException('A tárolt VPS-kulcs vagy db.php titkosítási kulcs hibás.');
+    }
+    $plain = openssl_decrypt(substr($packed, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($packed, 0, 12), substr($packed, 12, 16));
+    if ($plain === false) {
+        throw new RuntimeException('A VPS-kulcs nem olvasható; ellenőrizd a db.php app_key értékét.');
+    }
+    return $plain;
 }
 
 header('X-Content-Type-Options: nosniff');

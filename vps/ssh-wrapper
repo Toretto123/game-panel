@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+
+case "${SSH_ORIGINAL_COMMAND:-}" in
+    "gamepanel "*) payload="${SSH_ORIGINAL_COMMAND#gamepanel }" ;;
+    *) echo '{"ok":false,"error":"Tiltott SSH-parancs."}'; exit 126 ;;
+esac
+
+case "$payload" in
+    ''|*[!A-Za-z0-9+/=]*) echo '{"ok":false,"error":"Hibás kérés."}'; exit 126 ;;
+esac
+if [ "${#payload}" -gt 88000 ]; then
+    echo '{"ok":false,"error":"Túl nagy kérés."}'
+    exit 126
+fi
+
+printf '%s' "$payload" | base64 --decode | sudo -n /usr/bin/php /usr/local/lib/gamepanel/agent.php

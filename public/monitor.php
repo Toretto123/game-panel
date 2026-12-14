@@ -31,13 +31,37 @@ try {
 
 if ($pdo !== null) {
     try {
-        $pdo->query('SELECT id FROM users LIMIT 1');
-        $pdo->query('SELECT id FROM activity_logs LIMIT 1');
-        $pdo->query('SELECT id FROM monitor_checks LIMIT 1');
-        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => true, 'details' => 'A szükséges táblák elérhetők.'];
+        foreach (['users', 'activity_logs', 'monitor_checks', 'servers', 'panel_settings', 'server_accounts', 'server_actions'] as $table) {
+            $pdo->query('SELECT 1 FROM `' . $table . '` LIMIT 1');
+        }
+        $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => true, 'details' => 'Minden szükséges tábla elérhető.'];
     } catch (Throwable $error) {
         error_log('GamePanel monitor schema check failed: ' . get_class($error) . ' ' . $error->getCode());
         $checks[] = ['component' => 'Adatbázis-táblák', 'ok' => false, 'details' => 'Ellenőrizd a schema.sql importját.'];
+    }
+
+    if (remote_agent_enabled()) {
+        try {
+            $node = run_remote(['action' => 'ping']);
+            $checks[] = [
+                'component' => 'Game VPS / SSH',
+                'ok' => true,
+                'details' => 'SSH kapcsolat rendben: ' . ($node['hostname'] ?? 'Game VPS'),
+            ];
+        } catch (Throwable $error) {
+            error_log('GamePanel monitor VPS check failed: ' . get_class($error) . ' ' . $error->getCode());
+            $checks[] = [
+                'component' => 'Game VPS / SSH',
+                'ok' => false,
+                'details' => 'Nem sikerült kapcsolódni a VPS-hez. Ellenőrizd az SSH beállításokat.',
+            ];
+        }
+    } else {
+        $checks[] = [
+            'component' => 'Game VPS / SSH',
+            'ok' => false,
+            'details' => 'A VPS kapcsolat még nincs beállítva.',
+        ];
     }
 
     try {
@@ -71,7 +95,7 @@ $allOk = !in_array(false, array_column($checks, 'ok'), true);
   <main class="main">
     <header class="topbar"><div><span class="eyebrow">ÁLLAPOTELLENŐRZÉS</span><h1>Figyelő</h1></div><div class="profile"><?= e($user['username']) ?></div></header>
     <?php foreach ($messages as [$message, $type]): ?><div class="notice <?= e($type) ?>"><?= e($message) ?></div><?php endforeach; ?>
-    <div class="notice <?= $allOk ? '' : 'danger' ?>"><?= $allOk ? 'A webes ellenőrzések rendben lefutottak.' : 'Legalább egy webes ellenőrzés hibát talált.' ?> A Game VPS nincs csatlakoztatva és nem kerül ellenőrzésre.</div>
+    <div class="notice <?= $allOk ? '' : 'danger' ?>"><?= $allOk ? 'A web, adatbázis és VPS ellenőrzések rendben lefutottak.' : 'Legalább egy ellenőrzés hibát talált.' ?></div>
     <section class="monitor-grid">
       <?php foreach ($checks as $check): ?><article class="monitor-card"><div class="monitor-top"><span class="eyebrow"><?= e($check['component']) ?></span><span class="status <?= $check['ok'] ? 'running' : 'error' ?>"><?= $check['ok'] ? 'Rendben' : 'Hiba' ?></span></div><p><?= e($check['details']) ?></p></article><?php endforeach; ?>
     </section>
@@ -80,7 +104,7 @@ $allOk = !in_array(false, array_column($checks, 'ok'), true);
       <?php if (!$history): ?><tr><td colspan="4" class="muted">Még nincs mentett állapotellenőrzés.</td></tr><?php endif; ?>
       <?php foreach ($history as $item): ?><tr><td><?= e($item['component']) ?></td><td><span class="status <?= $item['status'] === 'ok' ? 'running' : 'error' ?>"><?= e($item['status']) ?></span></td><td><?= e($item['details']) ?></td><td><?= e($item['checked_at']) ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
-    <footer>A Figyelő a PHP és adatbázis állapotát ellenőrzi, nem a VPS-t.</footer>
+    <footer>A Figyelő a PHP, adatbázis és — ha be van állítva — SSH/VPS kapcsolat állapotát ellenőrzi.</footer>
   </main>
 </div>
 </body>
