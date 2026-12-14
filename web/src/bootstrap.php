@@ -14,7 +14,7 @@ function app_config(): array
         $file = dirname(__DIR__) . '/db.php';
         if (!is_file($file)) {
             http_response_code(503);
-            exit('Hiányzik a webgyökéren kívüli db.php beállítófájl.');
+            exit('Hiányzik a web könyvtár db.php beállítófájlja.');
         }
         $config = require $file;
         if (!is_array($config)) {
@@ -160,19 +160,25 @@ function run_remote(array $payload): array
     return (new GamePanel\RemoteAgent())->request($payload);
 }
 
-function setup_token_configured(): bool
+function encryption_key(): string
 {
-    $token = (string) (app_config()['setup_token'] ?? '');
-    return strlen($token) >= 32 && !str_contains($token, 'REPLACE_');
+    $db = app_config()['db'] ?? [];
+    foreach (['database', 'username', 'password'] as $field) {
+        if (!isset($db[$field]) || !is_string($db[$field])) {
+            throw new RuntimeException('Hiányos adatbázis-beállítás a db.php fájlban.');
+        }
+    }
+    return hash_hmac(
+        'sha256',
+        'gamepanel-ssh-key-encryption',
+        $db['database'] . "\0" . $db['username'] . "\0" . $db['password'],
+        true
+    );
 }
 
 function encrypt_setting(string $value): string
 {
-    $encoded = (string) (app_config()['app_key'] ?? '');
-    $key = base64_decode($encoded, true);
-    if ($key === false || strlen($key) !== 32) {
-        throw new RuntimeException('A db.php app_key értékének 32 véletlen byte base64 kódolásának kell lennie.');
-    }
+    $key = encryption_key();
     $nonce = random_bytes(12);
     $tag = '';
     $ciphertext = openssl_encrypt($value, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $nonce, $tag);
@@ -184,18 +190,42 @@ function encrypt_setting(string $value): string
 
 function decrypt_setting(string $value): string
 {
-    $encoded = (string) (app_config()['app_key'] ?? '');
-    $key = base64_decode($encoded, true);
+    $key = encryption_key();
     $packed = base64_decode($value, true);
-    if ($key === false || strlen($key) !== 32 || $packed === false || strlen($packed) < 29) {
-        throw new RuntimeException('A tárolt VPS-kulcs vagy db.php titkosítási kulcs hibás.');
+    if ($packed === false || strlen($packed) < 29) {
+        throw new RuntimeException('A tárolt VPS-kulcs hibás.');
     }
     $plain = openssl_decrypt(substr($packed, 28), 'aes-256-gcm', $key, OPENSSL_RAW_DATA, substr($packed, 0, 12), substr($packed, 12, 16));
     if ($plain === false) {
-        throw new RuntimeException('A VPS-kulcs nem olvasható; ellenőrizd a db.php app_key értékét.');
+        throw new RuntimeException('A VPS-kulcs nem olvasható; ellenőrizd, hogy nem változtak-e az adatbázis-beállítások.');
     }
     return $plain;
 }
+
+function initialize_database(): void
+{
+    static $initialized = false;
+    if ($initialized) {
+        return;
+    }
+
+    $pdo = Database::connection();
+    $statement = $pdo->query(
+        "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'users'"
+    );
+    if ((int) $statement->fetchColumn() === 0) {
+        $schema = file_get_contents(dirname(__DIR__) . '/schema.sql');
+        if ($schema === false) {
+            throw new RuntimeException('A web/schema.sql adatbázisséma-fájl nem olvasható.');
+        }
+        foreach (array_filter(array_map('trim', explode(';', $schema))) as $sql) {
+            $pdo->exec($sql);
+        }
+    }
+    $initialized = true;
+}
+
+initialize_database();
 
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: DENY');
@@ -205,7 +235,7 @@ ini_set('session.use_only_cookies', '1');
 session_name('gamepanel_session');
 session_set_cookie_params([
     'httponly' => true,
-    'secure' => str_starts_with((string) (app_config()['base_url'] ?? ''), 'https://'),
+    'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== '' && $_SERVER['HTTPS'] !== 'off',
     'samesite' => 'Lax',
     'path' => '/',
 ]);
