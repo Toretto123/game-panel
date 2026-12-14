@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__) . '/private/src/bootstrap.php';
 
 $user = require_admin();
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

@@ -25,12 +25,13 @@ Töltsd le a projekt ZIP-jét GitHubról (**Code → Download ZIP**), majd a kib
 
 ```text
 webX/                          # ISPConfig webhely könyvtára
-├── db.php                     # saját fájl, adatbázis-beállításokkal
-├── src/
-│   ├── bootstrap.php
-│   ├── Database.php
-│   └── RemoteAgent.php
-├── vendor/                    # a letöltött csomag része
+├── private/                   # ISPConfig által engedélyezett privát könyvtár
+│   ├── db.php                 # saját fájl, adatbázis-beállításokkal
+│   ├── src/
+│   │   ├── bootstrap.php
+│   │   ├── Database.php
+│   │   └── RemoteAgent.php
+│   └── vendor/                # a letöltött csomag része
 └── web/                        # webes dokumentumgyökér
     ├── index.php
     ├── login.php
@@ -38,11 +39,11 @@ webX/                          # ISPConfig webhely könyvtára
     └── ...
 ```
 
-A projekt `public/` könyvtárának **tartalmát** másold az ISPConfig `web/` könyvtárába. A `src/`, `vendor/` és a saját `db.php` a `web/` mappán kívül, annak szülőkönyvtárában legyen. Így a titkos beállítások és a PHP belső fájljai nem lesznek közvetlenül letölthetők. Ha a PHP `open_basedir` tiltja a szülőmappa elérését, kérd a tárhelyszolgáltatótól a webhely `src/`, `vendor/` és `db.php` útvonalainak engedélyezését.
+A projekt `public/` könyvtárának **tartalmát** másold az ISPConfig `web/` könyvtárába. A projekt `src/` és `vendor/` könyvtárát, valamint a saját `db.php` fájlt a webhely `private/` könyvtárába másold. Az ISPConfig ezt a könyvtárat az `open_basedir` beállításban engedélyezi, miközben a fájlok a webes dokumentumgyökéren kívül maradnak. Ne tedd a `private/` könyvtárat a `web/` alá.
 
 ## 1. A `db.php` beállítása
 
-Másold a `db.php.example` fájlt a webhely könyvtárába `db.php` néven — **ne** a publikus `web/` könyvtárba. Add meg a tárhelyen létrehozott MySQL-kiszolgáló címét/IP-jét, adatbázisnevét, felhasználónevét és jelszavát. Hozz létre egy titkosítási kulcsot és egy egyszer használatos telepítési tokent a saját gépeden vagy tárhelyterminálon:
+Másold a `db.php.example` fájlt a `private/` könyvtárba `db.php` néven — **ne** a publikus `web/` könyvtárba. Add meg a tárhelyen létrehozott MySQL-kiszolgáló címét/IP-jét, adatbázisnevét, felhasználónevét és jelszavát. Hozz létre egy titkosítási kulcsot és egy egyszer használatos telepítési tokent a saját gépeden vagy tárhelyterminálon:
 
 ```sh
 php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'
@@ -119,7 +120,7 @@ Ezután a panel **VPS kapcsolat** oldalán használd a **Mentés és SSH teszt**
 
 ## Biztonság
 
-- A `db.php` soha ne kerüljön a publikus `web/` könyvtárba vagy a GitHubra.
-- Cseréld le a beszélgetésben korábban megosztott adatbázis-jelszót; az új jelszó csak a saját `db.php` fájlba kerüljön.
+- A `db.php` soha ne kerüljön a publikus `web/` könyvtárba vagy a GitHubra; csak a `private/` könyvtárban tárold.
+- Cseréld le a beszélgetésben korábban megosztott adatbázis-jelszót; az új jelszó csak a `private/db.php` fájlba kerüljön.
 - A panelt és a FastDL-t HTTPS-en használd, az SSH hostkulcs-ellenőrzését ne kapcsold ki.
 - Ne használj `777` jogosultságokat, root SSH-belépést vagy nem megbízható játékszerver-sablont.

@@ -1,6 +1,6 @@
 <?php
 declare(strict_types=1);
-require dirname(__DIR__) . '/src/bootstrap.php';
+require dirname(__DIR__) . '/private/src/bootstrap.php';
 
 $token = trim((string) (app_config()['setup_token'] ?? ''));
 if (strlen($token) < 32 || str_contains($token, 'REPLACE_')) {
